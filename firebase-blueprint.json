@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The user's unique identifier"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name"
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "description": "The user's profile picture URL"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the user profile was created"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A daily to-do list item",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The task description"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the task is completed"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp of when the task was created"
+        }
+      },
+      "required": ["text", "completed", "createdAt"]
+    },
+    "Plan": {
+      "title": "Plan",
+      "description": "An AI-generated personalized plan",
+      "type": "object",
+      "properties": {
+        "primaryGoal": {
+          "type": "string",
+          "description": "The user's primary goal"
+        },
+        "dailyTime": {
+          "type": "string",
+          "description": "Available time per day"
+        },
+        "habits": {
+          "type": "string",
+          "description": "Habits the user wants to build"
+        },
+        "generatedPlan": {
+          "type": "string",
+          "description": "Serialized JSON string of the generated plan"
+        },
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp of when the plan was created"
+        }
+      },
+      "required": ["primaryGoal", "dailyTime", "habits", "generatedPlan", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profiles"
+    },
+    "users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Stores tasks for a specific user"
+    },
+    "users/{userId}/plans/{planId}": {
+      "schema": { "$ref": "#/entities/Plan" },
+      "description": "Stores generated plans for a specific user"
+    }
+  }
+}

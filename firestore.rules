@@ -1,0 +1,131 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required, immutable) - User ID
+    //   - email: string (required) - User Email
+    //   - displayName: string (optional) - User Name
+    //   - photoURL: string (optional) - User Photo URL
+    //   - createdAt: string (required, immutable) - Creation timestamp
+    //
+    // Collection: users/{userId}/tasks
+    // Document ID: {taskId}
+    // Fields:
+    //   - text: string (required, max length 500) - Task description
+    //   - completed: boolean (required) - Task status
+    //   - createdAt: number (required, immutable) - Creation timestamp
+    //
+    // Collection: users/{userId}/plans
+    // Document ID: {planId}
+    // Fields:
+    //   - primaryGoal: string (required, max length 500)
+    //   - dailyTime: string (required, max length 100)
+    //   - habits: string (required, max length 1000)
+    //   - generatedPlan: string (required, max length 10000)
+    //   - createdAt: number (required, immutable)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser() {
+      return hasRequiredFields(['uid', 'email', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'createdAt']) &&
+             request.resource.data.uid == request.auth.uid &&
+             request.resource.data.email is string &&
+             request.resource.data.createdAt is string &&
+             isValidOptionalString('displayName', 0, 100) &&
+             isValidOptionalString('photoURL', 0, 1000);
+    }
+
+    function isValidTask() {
+      return hasRequiredFields(['text', 'completed', 'createdAt']) &&
+             hasOnlyAllowedFields(['text', 'completed', 'createdAt']) &&
+             validStringLength('text', 1, 500) &&
+             request.resource.data.completed is bool &&
+             request.resource.data.createdAt is number;
+    }
+
+    function isValidPlan() {
+      return hasRequiredFields(['primaryGoal', 'dailyTime', 'habits', 'generatedPlan', 'createdAt']) &&
+             hasOnlyAllowedFields(['primaryGoal', 'dailyTime', 'habits', 'generatedPlan', 'createdAt']) &&
+             validStringLength('primaryGoal', 1, 500) &&
+             validStringLength('dailyTime', 1, 100) &&
+             validStringLength('habits', 0, 1000) &&
+             validStringLength('generatedPlan', 1, 10000) &&
+             request.resource.data.createdAt is number;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser();
+      allow update: if isOwner(userId) && isValidUser() && areImmutableFieldsUnchanged(['uid', 'createdAt']);
+      allow delete: if isOwner(userId);
+      
+      match /tasks/{taskId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidTask();
+        allow update: if isOwner(userId) && isValidTask() && areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /plans/{planId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidPlan();
+        allow update: if isOwner(userId) && isValidPlan() && areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
